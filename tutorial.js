@@ -2,7 +2,7 @@
 
 const LARGHEZZA = 1280;
 const ALTEZZA = 720;
-const MONDO = 5120;
+const MONDO = 7680;
 
 const Y_TERRENO = 620;
 const VEL_CAMMINATA = 350;
@@ -16,7 +16,13 @@ let img_terreno;
 let img_camminata;
 let img_corsa;
 let img_salto;
+let img_pipi;
+let img_sniffata;
+
+let inSalvataggio = false;
+let inSalto = false;
 let img_idrante;
+let img_idrante_salvato;
 let img_cespugli;
 let img_unguento = [];
 
@@ -27,6 +33,7 @@ let unguento;
 let lost;
 let terreno;
 let terreno2;
+let terreno3;
 let idrante;
 let testo;
 
@@ -44,14 +51,33 @@ function preload(s) {
     img_citta = PP.assets.image.load(s,
         "immagini/mappa_citta.png");
 
+    img_ristorante = PP.assets.image.load(s,
+        "immagini/ristorante mappa.png");
+
+    // CAMMINATA
+
     img_camminata = PP.assets.sprite.load_spritesheet(s,
-        "immagini/camminata_lost.png", 96, 64);
+        "immagini/camminata_lost.png", 170, 120);
+
+    // CORSA
 
     img_corsa = PP.assets.sprite.load_spritesheet(s,
-        "immagini/corsa_lost.png", 96, 64);
+        "immagini/corsa_lost.png", 170, 120);
+
+    // SALTO
 
     img_salto = PP.assets.sprite.load_spritesheet(s,
-        "immagini/salto_lost.png", 96, 64);
+        "immagini/salto_lost.png", 170, 120);
+
+    // PIPÌ
+
+    img_pipi = PP.assets.sprite.load_spritesheet(s,
+        "immagini/pipi_lost.png", 170, 120);
+
+    // SNIFFATA
+
+    img_sniffata = PP.assets.sprite.load_spritesheet(s,
+    "immagini/sniffata_lost.png", 170, 120);
 
     img_idrante = PP.assets.image.load(s,
         "immagini/estintore.png");
@@ -61,6 +87,9 @@ function preload(s) {
 
     img_cespugli = PP.assets.image.load(s,
         "immagini/cespugli.png");
+    
+    img_idrante_salvato = PP.assets.image.load(s,
+    "immagini/estintore con unguento.png");
 
     img_unguento = [];
 
@@ -111,8 +140,13 @@ function crea_mappa(s) {
     PP.assets.image.add(s, img_citta,
         2560, 0, 0, 0);
 
+    PP.assets.image.add(s, img_ristorante,
+        5120, 0, 0, 0);
+
     PP.physics.set_world_bounds(s,
         0, 0, MONDO, ALTEZZA);
+
+        
 }
 
 
@@ -139,6 +173,17 @@ function crea_terreno(s) {
         PP.physics.type.STATIC);
 
     terreno2.ph_obj.setAlpha(0);
+
+    // Terreno del ristorante
+
+    terreno3 = PP.assets.image.add(s, img_terreno,
+        5120, Y_TERRENO, 0, 0);
+
+    PP.physics.add(s, terreno3,
+        PP.physics.type.STATIC);
+
+    terreno3.ph_obj.setAlpha(0);
+    
 }
 
 
@@ -158,8 +203,7 @@ function crea_lost(s) {
 
     PP.physics.add_collider(s, lost, terreno2);
 
-    PP.physics.set_collision_rectangle(lost,
-        76, 43, 10, 21);
+    PP.physics.add_collider(s, lost, terreno3);
 
     lost.ph_obj.setDisplaySize(240, 160);
 
@@ -196,10 +240,11 @@ function crea_unguento(s) {
     unguento.ph_obj.setVisible(false);
 }
 
-
 // ANIMAZIONI DEL CANE
 
 function crea_animazioni(s) {
+
+    // CAMMINATA
 
     s.anims.create({
 
@@ -214,6 +259,8 @@ function crea_animazioni(s) {
         repeat: -1
     });
 
+    // CORSA
+
     s.anims.create({
 
         key: "corsa",
@@ -227,6 +274,8 @@ function crea_animazioni(s) {
         repeat: -1
     });
 
+    // SALTO
+
     s.anims.create({
 
         key: "salto",
@@ -236,7 +285,37 @@ function crea_animazioni(s) {
             { start: 0, end: 5 }
         ),
 
-        frameRate: 12,
+        frameRate: 7,
+        repeat: 0
+    });
+
+    // SNIFFATA
+
+    s.anims.create({
+
+        key: "sniffata",
+
+        frames: s.anims.generateFrameNumbers(
+            img_sniffata.id,
+            { start: 0, end: 13 }
+        ),
+
+        frameRate: 14 / 1.92,
+        repeat: 0
+    });
+
+    // PIPÌ
+
+    s.anims.create({
+
+        key: "pipi",
+
+        frames: s.anims.generateFrameNumbers(
+            img_pipi.id,
+            { start: 0, end: 7 }
+        ),
+
+        frameRate: 8,
         repeat: 0
     });
 }
@@ -340,7 +419,6 @@ function salta(s) {
     }
 }
 
-
 // CAMBIO DELLE ANIMAZIONI
 
 function anima() {
@@ -349,17 +427,34 @@ function anima() {
         lost.ph_obj.body.velocity.x
     );
 
+    // SALTO
+
     if (!PP.physics.is_on_ground(lost)) {
 
-        lost.ph_obj.anims.play("salto", true);
+        if (!inSalto) {
 
-    } else if (velocita > VEL_CAMMINATA) {
+            lost.ph_obj.anims.play("salto");
+        }
+
+        inSalto = true;
+        return;
+    }
+
+    inSalto = false;
+
+    // CORSA
+
+    if (velocita > VEL_CAMMINATA) {
 
         lost.ph_obj.anims.play("corsa", true);
+
+    // CAMMINATA
 
     } else if (velocita > 0) {
 
         lost.ph_obj.anims.play("camminata", true);
+
+    // FERMO
 
     } else {
 
@@ -379,7 +474,15 @@ function annusa(s) {
 
         sniff = true;
 
-        fotogramma = 0;
+// Ferma Lost
+
+PP.physics.set_velocity_x(lost, 0);
+
+// Avvia animazione della sniffata
+
+lost.ph_obj.anims.play("sniffata");
+
+fotogramma = 0;
 
         unguento.ph_obj.setTexture(
             img_unguento[0].id
@@ -414,7 +517,6 @@ function annusa(s) {
     }
 }
 
-
 // SALVATAGGIO CHECKPOINT
 
 function salva(s) {
@@ -423,11 +525,43 @@ function salva(s) {
         lost.ph_obj.x - X_CHECKPOINT
     );
 
-    if (distanza < 100 &&
+    if (!salvato && distanza < 100 &&
         PP.interactive.kb.is_key_just_down(s,
             PP.key_codes.R)) {
 
-        salvato = true;
+        inSalvataggio = true;
+
+        // Ferma Lost
+
+        PP.physics.set_velocity_x(lost, 0);
+
+        // Al termine dell'animazione
+
+        lost.ph_obj.once(
+            "animationcomplete-pipi",
+            function () {
+
+                salvato = true;
+
+                // Cambia immagine dell'idrante
+
+                idrante.ph_obj.setTexture(
+                    img_idrante_salvato.id
+                );
+
+                idrante.ph_obj.setDisplaySize(
+                    68, 102
+                );
+
+                // Sblocca il movimento
+
+                inSalvataggio = false;
+            }
+        );
+
+        // Avvia animazione pipì
+
+        lost.ph_obj.anims.play("pipi");
     }
 }
 
@@ -460,6 +594,12 @@ function istruzioni() {
             "ANNUSA\nPremi E"
         );
 
+    } else if (inSalvataggio) {
+
+    testo.setText(
+        "SALVATAGGIO..."
+    );
+
     } else if (!salvato) {
 
         testo.setText(
@@ -483,13 +623,32 @@ function istruzioni() {
 
 // AGGIORNAMENTO DEL GIOCO
 
+// AGGIORNAMENTO DEL GIOCO
+
 function update(s) {
 
-    muovi(s);
-    salta(s);
-    anima();
-    annusa(s);
-    salva(s);
+    // Azioni speciali
+
+    if (!sniff && !inSalvataggio &&
+        PP.physics.is_on_ground(lost)) {
+
+        salva(s);
+
+        if (!inSalvataggio) {
+
+            annusa(s);
+        }
+    }
+
+    // Movimento normale
+
+    if (!sniff && !inSalvataggio) {
+
+        muovi(s);
+        salta(s);
+        anima();
+    }
+
     istruzioni();
 }
 
